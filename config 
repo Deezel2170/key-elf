@@ -1,0 +1,318 @@
+workflows:
+
+    sample-workflow:
+
+        name: Codemagic Sample Workflow
+
+        max_build_duration: 120
+
+        instance_type: mac_mini_m2
+workflows:
+
+    workflows:
+
+    android-workflow-id:
+
+        name: Android Sample Workflow
+
+        # .......    
+
+        # .......
+
+        # .......  
+
+    ios-workflow-id:
+
+        name: iOS Sample Workflow
+
+        # ......
+keytool -genkey -v -keystore codemagic.keystore -storetype JKS \
+
+        -keyalg RSA -keysize 2048 -validity 10000 -alias codemagic
+workflows:
+
+  android-workflow:
+
+    name: Android Workflow
+
+    # ....
+
+    environment:
+
+      android_signing:
+
+        - keystore_reference
+...
+
+  android {
+
+      ...
+
+      defaultConfig { ... }
+
+      signingConfigs {
+
+          release {
+
+              if (System.getenv()["CI"]) { // CI=true is exported by Codemagic
+
+                  storeFile file(System.getenv()["CM_KEYSTORE_PATH"])
+
+                  storePassword System.getenv()["CM_KEYSTORE_PASSWORD"]
+
+                  keyAlias System.getenv()["CM_KEY_ALIAS"]
+
+                  keyPassword System.getenv()["CM_KEY_PASSWORD"]
+
+              } else {
+
+                  keyAlias keystoreProperties['keyAlias']
+
+                  keyPassword keystoreProperties['keyPassword']
+
+                  storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
+
+                  storePassword keystoreProperties['storePassword']
+
+              }
+
+          }
+
+      }
+
+      buildTypes {
+
+          release {
+
+              ...
+
+              signingConfig signingConfigs.release
+
+          }
+
+      }
+
+  }
+
+  ...
+  workflows:
+
+    react-native-android:
+
+      # ....
+
+      environment:
+
+        groups:
+
+          # ...
+
+        vars:
+
+          PACKAGE_NAME: "io.codemagic.sample.androidnative"
+scripts:
+
+    # ....
+
+  - name: Set Android SDK location
+
+    script: | 
+
+      echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+
+  - name: Build Android release
+
+    script: | 
+
+      ./gradlew bundleRelease # -> to create the .aab
+
+      # gradlew assembleRelease # -> to create the .apk
+
+
+
+artifacts:
+scripts:
+
+    # ....
+
+  - name: Build Android release
+
+    script: | 
+
+      LATEST_GOOGLE_PLAY_BUILD_NUMBER=$(google-play get-latest-build-number --package-name "$PACKAGE_NAME")
+
+      if [ -z $LATEST_GOOGLE_PLAY_BUILD_NUMBER ]; then
+
+        # fallback in case no build number was found from Google Play.
+
+        # Alternatively, you can `exit 1` to fail the build
+
+        # BUILD_NUMBER is a Codemagic built-in variable tracking the number
+
+        # of times this workflow has been built
+
+          UPDATED_BUILD_NUMBER=$BUILD_NUMBER
+
+      else
+
+          UPDATED_BUILD_NUMBER=$(($LATEST_GOOGLE_PLAY_BUILD_NUMBER + 1))
+
+      fi
+
+      cd android
+
+      ./gradlew bundleRelease \
+
+          -PversionCode=$UPDATED_BUILD_NUMBER \
+
+          -PversionName=1.0.$UPDATED_BUILD_NUMBER
+// get version code from the specified property argument `-PversionCode` during the build call
+
+def getMyVersionCode = { ->
+
+    return project.hasProperty('versionCode') ? versionCode.toInteger() : -1
+
+}
+
+
+
+// get version name from the specified property argument `-PversionName` during the build call
+
+def getMyVersionName = { ->
+
+    return project.hasProperty('versionName') ? versionName : "1.0"
+
+}
+
+
+
+....
+
+android {
+
+    ....
+
+    defaultConfig {
+
+        ...
+
+        versionCode getMyVersionCode()
+
+        versionName getMyVersionName()
+workflows:
+
+  sample-workflow-id:
+
+    environment: 
+
+      # ...
+
+    scripts: 
+
+      # ...
+react-native-android:
+
+  # ... 
+
+  publishing:
+
+    # ...
+
+    google_play:
+
+      credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+
+workflows:
+
+  native-android:
+
+    name: Native Android
+
+    max_build_duration: 120
+
+    instance_type: mac_mini_m2
+
+    environment:
+
+      android_signing:
+
+        - keystore_reference
+
+      groups:
+
+        - google_play
+
+      vars:
+
+        PACKAGE_NAME: "io.codemagic.sample.androidnative"
+
+    scripts:
+
+      - name: Set Android SDK location
+
+        script: | 
+
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+
+      - name: Build Android release
+
+        script: | 
+
+          LATEST_GOOGLE_PLAY_BUILD_NUMBER=$(google-play get-latest-build-number --package-name "$PACKAGE_NAME")
+
+          if [ -z $LATEST_GOOGLE_PLAY_BUILD_NUMBER ]; then
+
+              # fallback in case no build number was found from google play. Alternatively, you can `exit 1` to fail the build
+
+              UPDATED_BUILD_NUMBER=$BUILD_NUMBER
+
+          else
+
+              UPDATED_BUILD_NUMBER=$(($LATEST_GOOGLE_PLAY_BUILD_NUMBER + 1))
+
+          fi
+
+          ./gradlew bundleRelease -PversionCode=$UPDATED_BUILD_NUMBER -PversionName=1.0.$UPDATED_BUILD_NUMBER
+
+    artifacts:
+
+      - app/build/outputs/**/*.aab
+
+    publishing:
+
+      email:
+
+        recipients:
+
+          - user_1@example.com
+
+          - user_2@example.com
+
+        notify:
+
+          success: true
+
+          failure: false
+
+      google_play:
+
+        credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+
+        track: internal
+
+        submit_as_draft: true
+      track: internal
+
+      submit_as_draft: true    email:
+
+        recipients:
+
+          - user_1@example.com
+
+          - user_2@example.com
+
+        notify:
+
+          success: true
+
+          failure: false
